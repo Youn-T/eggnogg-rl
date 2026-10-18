@@ -19,5 +19,12 @@
 - **Salle** : indice de la salle compris dans $$ [\![-5, 5]\!] $$, a le signe du sens de progression de l'agent
 - **Peut avancer** : indique à l'agent si il a le droit de changer de salle (note : à inclure uniquement si la variable est disponible)
 
+## Vecteur de Sortie
+- **Déplacement gauche droite** : une valeur dans { -1, 0, 1 } correspondant à un input maintenu jusqu'à la prochaine frame, le signe détermine la direction
+- **Saut** : une valeur binaire ( {0, 1} ) correspondant à un appui sur la touche de saut
+- **Attaque** : une valeur binaire ( {0, 1} ) correspondant à un appui sur la touche d'attaque
+- **Déplacement Y** : une valeur dans { -1, 0, 1 } correspondant à un input des touches verticales maintenu jusqu'à la prochaine frame, le signe détermine la direction
+
 ## Symmétrie 
 L'agent est toujours entraîné du point de vue du joueur de gauche, la map étant symmétrique cela ne pose pas de problèmes. L'environnement doit se charger de flip les infos du jeu si le joueur se trouve à droite.  
+ 
