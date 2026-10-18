@@ -1,5 +1,7 @@
 # Agents
-## Vecteur d'entrée 
+## Vecteur d'entrée  
+Le vecteur d'entrée est passé à chaque frame à l'agent, il est formaté et normalisé par l'environnement et comprends $11 \times 2 + 4 + 4 = 30$ valeurs
+
 ### Informations relatives aux joueurs (x 2)
 - **Position x** : position x par rapport au centre de la map, normalisée entre [-1, 1]
 - **Position y** : position y par rapport au centre de la map, normalisée entre [-1, 1]
@@ -16,8 +18,13 @@
 ### Informations relatives à la partie
 - **Ecart x** : distance entre les positions x normaliséesdes deux joueurs, valeur comprise dans [-1, 1]
 - **Ecart y** : distance entre les positions y normaliséesdes deux joueurs, valeur comprise dans [-1, 1]
-- **Salle** : indice de la salle compris dans $$ [\![-5, 5]\!] $$, a le signe du sens de progression de l'agent
+- **Salle** : indice de la salle compris dans ⟦-5, 5⟧, a le signe du sens de progression de l'agent
 - **Peut avancer** : indique à l'agent si il a le droit de changer de salle (note : à inclure uniquement si la variable est disponible)
+
+### Informations des frames précédentes
+Vecteur de Sortie précédent : les inputs de la frame n-1 pour permettre à l'agent de comprendre ce qu'il est entrain d'exéctuer. 
+> [!NOTE]
+> Pour le moment nous n'utiliserons pas de frame stack afin d'éviter se surcharger le réseau et car la plupart des informations sont déjà présentes dans le vecteur d'entrée de la frame en cours. Cependant si le réseau peine à effectuer des actions consistantes on pourra ajouter des frames précédentes de contexte.
 
 ## Vecteur de Sortie
 - **Déplacement gauche droite** : une valeur dans { -1, 0, 1 } correspondant à un input maintenu jusqu'à la prochaine frame, le signe détermine la direction
