@@ -1,1 +1,23 @@
 # Agents
+## Vecteur d'entrée 
+### Informations relatives aux joueurs (x 2)
+- **Position x** : position x par rapport au centre de la map, normalisée entre [-1, 1]
+- **Position y** : position y par rapport au centre de la map, normalisée entre [-1, 1]
+- **Vie** : vie du joueur normalisée entre [0, 1]
+- **A une épée** : valeur binaire ( {0, 1} ) précisant si le joueur porte une épée
+- **Saute** : valeur binaire ( {0, 1} ) précisant si le joueur porte une épée
+- **Glisse** : valeur binaire ( {0, 1} ) précisant si le joueur est entrain de glisser
+- **Attaque** : valeur binaire ( {0, 1} ) précisant si le joueur set entrain d'attaquer
+- **Vélocité x** : vitesse sur l'axe x du joueur normalisée entre [-1, 1]
+- **Vélocité y** : vitesse sur l'axe y du joueur normalisée entre [-1, 1]
+- **Hauteur de l'épée** : si l'épée du joueur est en haut (1), en bas (-1) ou au milieu (0), le jeu gérant cette valeur de manière continue elle est comprise dans [-1, 1]
+- **Direction du regard** : si le joueur regarde à droite ou à gauche, cette valeur appartient à {-1, 1}
+
+### Informations relatives à la partie
+- **Ecart x** : distance entre les positions x normaliséesdes deux joueurs, valeur comprise dans [-1, 1]
+- **Ecart y** : distance entre les positions y normaliséesdes deux joueurs, valeur comprise dans [-1, 1]
+- **Salle** : indice de la salle compris dans $$ [\![-5, 5]\!] $$, a le signe du sens de progression de l'agent
+- **Peut avancer** : indique à l'agent si il a le droit de changer de salle (note : à inclure uniquement si la variable est disponible)
+
+## Symmétrie 
+L'agent est toujours entraîné du point de vue du joueur de gauche, la map étant symmétrique cela ne pose pas de problèmes. L'environnement doit se charger de flip les infos du jeu si le joueur se trouve à droite.  
