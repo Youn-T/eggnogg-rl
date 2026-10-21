@@ -6,7 +6,10 @@ La Game Interface fait la connection entre le jeu et l'environnement d'entraîne
 ### Joueur Gauche 
 - Position X : 0x00542200 -> position du joueur par rapport au centre de la map (maxiumum : [à définir], positif vers la [gauche/ droite])
 - Position Y : 0x00542204 -> position du joueur par rapport au centre de la map (maxiumum : [à définir], positif vers le [haut/ bas])
-
+- Vie : 0x00542276 -> vie sur 100 du joueur (type : BYTE)
+- Attaque : 0x0054225C -> vaut 1 si le joueur est entrain d'attaquer, 0 sinon
+- Glisse : 0x005421EE -> vaut 1 si le joueur est entrain de glisser, 0 sinon
+- A une Épée : 0x005421ED -> vaut 1 si le joueur a une épée en main, 0 sinon
 
 a_direction = 0x00541E0C;
 a_PlayerRightPosX = 0x0054235C;
