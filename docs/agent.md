@@ -1,4 +1,5 @@
-# Agents
+# Agent
+Ce fichier spécifie les propriétés communes aux deux agents utilisés dans le projet, telles que leurs entrées, leurs sorties et la structure du réseau. Pour plus d'informations spécifique à l'un des agents merci de se référer à [PPO](./agents/ppo.md) et [Pretrained](./agents/pretrained.md).
 ## Vecteur d'entrée  
 Le vecteur d'entrée est passé à chaque frame à l'agent, il est formaté et normalisé par l'environnement et comprends $11 \times 2 + 4 + 4 = 30$ valeurs
 
@@ -22,7 +23,7 @@ Le vecteur d'entrée est passé à chaque frame à l'agent, il est formaté et n
 - **Peut avancer** : indique à l'agent si il a le droit de changer de salle (note : à inclure uniquement si la variable est disponible)
 
 ### Informations des frames précédentes
-Vecteur de Sortie précédent : les inputs de la frame n-1 pour permettre à l'agent de comprendre ce qu'il est entrain d'exéctuer. 
+**Vecteur de Sortie précédent** : les inputs de la frame n-1 pour permettre à l'agent de comprendre ce qu'il est entrain d'exéctuer. 
 > [!NOTE]
 > Pour le moment nous n'utiliserons pas de frame stack afin d'éviter se surcharger le réseau et car la plupart des informations sont déjà présentes dans le vecteur d'entrée de la frame en cours. Cependant si le réseau peine à effectuer des actions consistantes on pourra ajouter des frames précédentes de contexte.
 
