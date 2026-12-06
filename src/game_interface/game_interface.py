@@ -81,6 +81,9 @@ class GameSnapshot:
         table = tabulate([self.left.to_array(), self.right.to_array()], headers=["x", "y", "life", "has_sword", "sword_y", "attacking", "jumping", "sliding"], tablefmt="grid")
         return f"GameSnapshot(t={self.t:.3f}, direction={self.direction}, room={self.room})\n {table}\n\n"
 
+    def to_array(self) -> np.ndarray:
+        return np.concatenate([np.array([self.t]), self.left.to_array(), self.right.to_array(), np.array([self.direction, self.room], dtype=np.float32)])
+
 @dataclass(frozen=True)
 class Action:
     """
