@@ -1,82 +1,52 @@
-import game_interface.game_interface as gi
-import numpy as np
+import threading
 import time
+import warnings
 import keyboard
-import os
+import numpy as np
+import game_interface.game_interface as gi
 from datetime import datetime
+import os
+import json 
 
 class InputBuffer:
     def __init__(self):
-        self.pending_inputs = []
-        self.frame_buffer = []
-        self.inputs = {
-            "z": 'r_up',
-            "s": 'r_down',
-            "q": 'r_left',
-            "d": 'r_right',
-            "w": 'r_attack',
-            "x": 'r_jump',
-            
-            "o": 'r_up',
-            "l": 'r_down',
-            "k": 'r_left',
-            "m": 'r_right',
-            "u": 'r_attack',
-            "y": 'r_jump',
+        self._lock = threading.Lock()
+        self.active_keys: set[str] = set()
+        self.just_pressed: set[str] = set()
+
+        # Aligné avec GameSnapshot : index 0 = left, index 1 = right
+        self.key_map = {
+            "z": (0, 3, 1),   "s": (0, 3, -1),
+            "q": (0, 0, -1),  "d": (0, 0, 1),
+            "x": (0, 1, 1),   "w": (0, 2, 1),
+
+            "o": (1, 3, 1),   "l": (1, 3, -1),
+            "k": (1, 0, -1),  "m": (1, 0, 1),
+            "y": (1, 1, 1),   "u": (1, 2, 1),
         }
 
-    def update_actions(self, actions, key) -> list[list[int]]:
-        if key in self.inputs:
-            action = self.inputs[key]
-            if action == 'r_right':
-                actions[0][0] = 1
-            elif action == 'r_left':
-                actions[0][0] = -1
-            elif action == 'r_up':
-                actions[0][3] = 1
-            elif action == 'r_down':
-                actions[0][3] = -1
-            elif action == 'r_jump':
-                actions[0][1] = 1
-            elif action == 'r_attack':
-                actions[0][2] = 1
-                
-            elif action == 'l_right':
-                actions[1][0] = 1
-            elif action == 'l_left':
-                actions[1][0] = -1
-            elif action == 'l_up':
-                actions[1][3] = 1
-            elif action == 'l_down':
-                actions[1][3] = -1
-            elif action == 'l_jump':
-                actions[1][1] = 1
-            elif action == 'l_attack':
-                actions[1][2] = 1
-
-        return actions
-
-    def next_frame(self):
-        
-        actions = [[0,0,0,0], [0,0,0,0]]
-        
-        for input_event in self.frame_buffer:
-            if input_event["type"] == "press":
-                self.pending_inputs.append(input_event["key"])
-            elif input_event["type"] == "release":
-                if input_event["key"] in self.pending_inputs:
-                    actions = self.update_actions(actions, input_event["key"])
-                    self.pending_inputs.remove(input_event["key"])
-        
-        for key in self.pending_inputs:
-            actions = self.update_actions(actions, key)
-            
-        self.frame_buffer = []
-        
-        return actions
-
     def add_input(self, key: str, event_type: str):
-        self.frame_buffer.append({ "t": time.perf_counter(), "key": key, "type": event_type })
+        if key not in self.key_map:
+            return
+        with self._lock:
+            if event_type == "press":
+                self.active_keys.add(key)
+                self.just_pressed.add(key)
+            elif event_type == "release":
+                self.active_keys.discard(key)
+
+    def next_frame(self) -> list[list[int]]:
+        actions = [[0, 0, 0, 0], [0, 0, 0, 0]]
+        with self._lock:
+            # Capture même les appuis ultra-brefs (< 1 frame)
+            keys_this_frame = self.active_keys | self.just_pressed
+            self.just_pressed.clear()
+
+        for key in keys_this_frame:
+            player_idx, axis_idx, val = self.key_map[key]
+            actions[player_idx][axis_idx] = val
+
+        return actions
 
 class GameSampler:
     def __init__(self, sample_interval=0.1, frame_per_file=1000):
@@ -87,9 +57,10 @@ class GameSampler:
         self.input_array = []
         self.sample_interval = sample_interval
         self.frame_per_file = frame_per_file
+        self.target_dt = sample_interval
         
         self.metadata = {
-            "version": "1.0",
+            "version": "1.3",
             "sample_interval": sample_interval,
             "start_time": time.perf_counter(),
             "session_id": datetime.now().strftime("%Y-%m-%d_%H%M%S"),
@@ -103,7 +74,7 @@ class GameSampler:
     def save_samples(self, filename: str):
         # Validity check
         if self.metadata["frame_in_file"] != len(self.snapshot_buffer) or self.metadata["frame_in_file"] != len(self.actions_buffer):
-            raise Warning(f"Frame count does not match the length of snapshot or actions buffer : {self.metadata['frame_in_file']} != {len(self.snapshot_buffer)} or {len(self.actions_buffer)}")
+            warnings.warn(f"Frame count does not match the length of snapshot or actions buffer : {self.metadata['frame_in_file']} != {len(self.snapshot_buffer)} or {len(self.actions_buffer)}")
         
         np.savez_compressed(filename, metadata=self.metadata, snapshot_buffer=self.snapshot_buffer, actions_buffer=self.actions_buffer, input_array=self.input_array)
 
@@ -112,6 +83,13 @@ class GameSampler:
         os.makedirs(directory, exist_ok=True)
         return directory
         
+    def write_metadata(self, additional_info: dict):
+        self.metadata.update(additional_info)
+        del self.metadata['frame_in_file']
+        metadata_filename = f"{self.directory}/run_info.json"
+        with open(metadata_filename, "w") as f:
+            json.dump(self.metadata, f, indent=4)
+        
     def sample(self):
         """Main sampling loop."""
         def on_key_event(event : keyboard.KeyboardEvent):
@@ -119,13 +97,13 @@ class GameSampler:
             if event.event_type == 'down':
                 self.input_array.append({ "t": time.perf_counter(), "key": event.name, "type": "press" })
                 
-                print(f"Key pressed: {event.name}")
+                # print(f"Key pressed: {event.name}")
                 self.input_buffer.add_input(event.name, "press")
                 
             if event.event_type == 'up':
                 self.input_array.append({ "t": time.perf_counter(), "key": event.name, "type": "release" })
                 
-                print(f"Key released: {event.name}")
+                # print(f"Key released: {event.name}")
                 self.input_buffer.add_input(event.name, "release")
             
 
@@ -134,15 +112,25 @@ class GameSampler:
         print("Game sampling started.")
         
         while True:
+            t0 = time.perf_counter()
             snapshot = gi.fetch_game_snapshot().to_array()
             actions = self.input_buffer.next_frame()
             self.snapshot_buffer.append(snapshot)
             self.actions_buffer.append(actions)
-            print(snapshot)
-            print(actions)  
+            # print(snapshot)
+            # if (actions !=[ [0, 0, 0, 0], [0, 0, 0, 0]]):
+            #     print(actions)
             
             self.metadata["frame_count"] += 1
             self.metadata["frame_in_file"] += 1
+            
+            if snapshot[11] < 440 or snapshot[1] > 5370:
+                print("Game over!")
+                
+                filename = f"{self.directory}/sample_{self.metadata['frame_count']}.npz"
+                self.save_samples(filename)
+                print(f"Saved {filename}, {self.metadata['frame_count']} frames sampled.")
+                break
             
             if self.metadata["frame_count"] % self.frame_per_file == 0:
                 filename = f"{self.directory}/sample_{self.metadata['frame_count']}.npz"
@@ -154,10 +142,34 @@ class GameSampler:
                 self.input_array = []
                 
                 self.metadata["frame_in_file"] = 0
-            time.sleep(self.sample_interval)
-        
+            
+
+            
+            
+            elapsed = time.perf_counter() - t0
+            if elapsed < self.target_dt:
+                time.sleep(self.target_dt - elapsed)
+                
+                
+def run_infos():
+    print("------------------------")
+    print("Merci de remplir les informations suivantes pour faciliter le traitement du dataset :")
+    print("------------------------")
+    author = input("Nom de l'auteur : ")
+    note = input("Note sur 10 de la qualité de la session de jeu (1 = très mauvaise, 10 = excellente) : ")
+    autres = input("Autres informations (facultatif) : ")
+    print("------------------------")
+    
+    return {
+        "author": author,
+        "note": note,
+        "autres": autres
+    } 
+           
+
     
     
 if __name__ == "__main__":
-    sampler = GameSampler(sample_interval=0.1, frame_per_file=1000)
+    sampler = GameSampler(sample_interval=1/60, frame_per_file=1000)
     sampler.sample()
+    sampler.write_metadata(run_infos())

@@ -8,6 +8,7 @@ from pymem import Pymem
 import numpy as np
 import time
 from tabulate import tabulate
+import struct
 
 class MemReader:
     def __init__(self, process_name: str):
@@ -35,10 +36,14 @@ ADDR = {
     'l_health': 0x00542276, 'r_health': 0x005423D2,  
     'l_has_sword': 0x005421ED, 'r_has_sword': 0x00542349,
     'l_sword_y': 0x0054223C, 'r_sword_y': 0x00542390,
-    'l_jump': 0x005423E4, 'r_jump': 0x00542288,
+    'l_jump': 0x00542288, 'r_jump': 0x005423E4,
     'l_attack': 0x0054225C, 'r_attack': 0x005423B8,
     'l_sliding': 0x005421EE, 'r_sliding': 0x0054234A,
+    'l_vx': 0x00542210, 'r_vx':0x0054236C ,
+    'l_vy': 0x00542214, 'r_vy':0x00542370
 }
+
+SWORDS = [0x00543508, 0x005433AC, 0x00543250, 0x005430F4, 0x00542F98, 0x00542E3C, 0x00542CE0, 0x00542B84, 0x00542A28, 0x005428CC, 0x00542770, 0x00542614, 0x005424B8]
 
 # ===========================================================
 # Game Interface Types & Classes
@@ -54,17 +59,29 @@ class PlayerState:
     attacking: bool
     jumping: bool
     sliding: bool
+    vx: float
+    vy: float
     # Optionnel : adresse non trouvée à ce jour. À DÉCIDER AVANT de figer SCHEMA_VERSION.
     # (La garde haute/basse se déduit de sword_y - y dans les features : pas de champ dédié.)
     sword_x: float = float("nan")   # position x de l'épée (lancée ou au sol)
     
     def to_array(self) -> np.ndarray:
-        return np.array([self.x, self.y, self.life, self.has_sword, self.sword_y, self.attacking, self.jumping, self.sliding], dtype=np.float32)
+        return np.array([self.x, self.y, self.vx, self.vy, self.life, self.has_sword, self.sword_y, self.attacking, self.jumping, self.sliding], dtype=np.float32)
     
     def __str__(self):
         
         return f"{self.x:.2f}\t {self.y:.2f}\t {self.life}\t {self.has_sword}\t {self.sword_y:.2f}\t {self.attacking}\t {self.jumping}\t {self.sliding}"
 
+
+@dataclass(frozen=True)
+class WorldSword:
+    x: float
+    y: float
+    vx: float
+    vy: float
+    
+    def to_array(self) -> np.ndarray:
+        return np.array([self.x, self.y, self.vx, self.vy], dtype=np.float32)
 
 @dataclass(frozen=True)
 class GameSnapshot:
@@ -74,15 +91,22 @@ class GameSnapshot:
     direction: float     # octet GLOBAL 0x00541E0C (220 / 36). Hypothèse : sens dans lequel on a le droit
                          # d'avancer, PAS le regard d'un joueur : à vérifier avant d'en faire une feature
     room: int            # indice ABSOLU : 0 = salle centrale, négatif = côté gauche, positif = côté droit
-    
-    
+    world_swords: list[WorldSword]  # Liste des épées dans le monde
+
+    def swords_to_array(self) -> np.ndarray:
+        complete = np.zeros(4*13, dtype=np.float32)
+        for i, sword in enumerate(self.world_swords):
+            complete[i*4:(i+1)*4] = sword.to_array()
+            
+        return complete
+
     def __str__(self):
         
-        table = tabulate([self.left.to_array(), self.right.to_array()], headers=["x", "y", "life", "has_sword", "sword_y", "attacking", "jumping", "sliding"], tablefmt="grid")
+        table = tabulate([self.left.to_array(), self.right.to_array()], headers=["x", "y","vx", "vy", "life", "has_sword", "sword_y", "attacking", "jumping", "sliding"], tablefmt="grid")
         return f"GameSnapshot(t={self.t:.3f}, direction={self.direction}, room={self.room})\n {table}\n\n"
 
     def to_array(self) -> np.ndarray:
-        return np.concatenate([np.array([self.t]), self.left.to_array(), self.right.to_array(), np.array([self.direction, self.room], dtype=np.float32)])
+        return np.concatenate([np.array([self.t]), self.left.to_array(), self.right.to_array(), self.swords_to_array(), np.array([self.direction, self.room], dtype=np.float32)])
 
 @dataclass(frozen=True)
 class Action:
@@ -123,6 +147,8 @@ def generate_player_state(side: str) -> PlayerState:
     sword_y = mem_reader.read_float(ADDR[f'{side[0]}_sword_y'])
     attacking = bool(mem_reader.read_bytes(ADDR[f'{side[0]}_attack'], 1)[0])
     jumping = bool(not mem_reader.read_bytes(ADDR[f'{side[0]}_jump'], 1)[0])
+    vx = mem_reader.read_float(ADDR[f'{side[0]}_vx'])
+    vy = mem_reader.read_float(ADDR[f'{side[0]}_vy'])
     sliding = bool(mem_reader.read_bytes(ADDR[f'{side[0]}_sliding'], 1)[0])
     
     return PlayerState(
@@ -133,8 +159,30 @@ def generate_player_state(side: str) -> PlayerState:
         sword_y=sword_y,
         attacking=attacking,
         jumping=jumping,
+        vx=vx,
+        vy=vy,
         sliding=sliding
     )
+    
+def fetch_world_swords() -> list[WorldSword]:
+    swords: list[WorldSword] = []
+    for _, pos_x_addr in enumerate(SWORDS):
+        base_addr = pos_x_addr - 0x24
+        raw = mem_reader.read_bytes(base_addr, 0x99)
+
+        if raw[0x00] == 0:  # Slot vide ou épée déjà ramassée
+            continue
+
+        x, y = struct.unpack_from("<ff", raw, 0x24)
+        if y > 150.0:  # Tombée hors de l'arène
+            continue
+
+        vx, vy = struct.unpack_from("<ff", raw, 0x34)
+        state_flag = raw[0x98]
+        is_flying = (state_flag == 0xFF) or (abs(vx) > 0.05) or (abs(vy) > 0.05)
+        swords.append(WorldSword(x=x, y=y, vx=vx, vy=vy))
+
+    return swords
     
 def fetch_game_snapshot() -> GameSnapshot:
     """
@@ -156,6 +204,7 @@ def fetch_game_snapshot() -> GameSnapshot:
         t=time.perf_counter(),
         left=generate_player_state('left'),
         right=generate_player_state('right'),
+        world_swords=fetch_world_swords(),
         direction=getDirection(mem_reader),
         room=mem_reader.read_int(0x00541E08)
     )
