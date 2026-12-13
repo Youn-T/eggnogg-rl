@@ -3,3 +3,6 @@ src/game_interface/__pycache__/game_interface.cpython-312.pyc
 data
 src/eggnogg_rl.egg-info
 **/__pycache__/**
+checkpoints_pretrain
+checkpoints
+runs

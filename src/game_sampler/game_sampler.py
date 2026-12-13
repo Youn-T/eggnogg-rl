@@ -7,6 +7,7 @@ import game_interface.game_interface as gi
 from datetime import datetime
 import os
 import json 
+from agent.keys import KEYS
 
 class InputBuffer:
     def __init__(self):
@@ -15,14 +16,15 @@ class InputBuffer:
         self.just_pressed: set[str] = set()
 
         # Aligné avec GameSnapshot : index 0 = left, index 1 = right
+        
         self.key_map = {
-            "z": (0, 3, 1),   "s": (0, 3, -1),
-            "q": (0, 0, -1),  "d": (0, 0, 1),
-            "x": (0, 1, 1),   "w": (0, 2, 1),
+              [KEYS["up_l"]]: (0, 3, 1),   [KEYS["down_l"]]:   (0, 3, 2),
+            [KEYS["left_l"]]: (0, 0, 2),  [KEYS["right_l"]]:   (0, 0, 1),
+            [KEYS["jump_l"]]: (0, 1, 1), [KEYS["attack_l"]]:   (0, 2, 1),
 
-            "o": (1, 3, 1),   "l": (1, 3, -1),
-            "k": (1, 0, -1),  "m": (1, 0, 1),
-            "y": (1, 1, 1),   "u": (1, 2, 1),
+              [KEYS["up_r"]]: (1, 3, 1),   [KEYS["down_r"]]:   (1, 3, 2),
+            [KEYS["left_r"]]: (1, 0, 2),  [KEYS["right_r"]]:   (1, 0, 1),
+            [KEYS["jump_r"]]: (1, 1, 1), [KEYS["attack_r"]]:   (1, 2, 1),
         }
 
     def add_input(self, key: str, event_type: str):
@@ -60,7 +62,7 @@ class GameSampler:
         self.target_dt = sample_interval
         
         self.metadata = {
-            "version": "1.3",
+            "version": "1.3.1",
             "sample_interval": sample_interval,
             "start_time": time.perf_counter(),
             "session_id": datetime.now().strftime("%Y-%m-%d_%H%M%S"),
@@ -126,7 +128,7 @@ class GameSampler:
             
             if snapshot[11] < 440 or snapshot[1] > 5370:
                 print("Game over!")
-                
+                self.metadata["game_duration"] = time.perf_counter() - self.metadata["start_time"]
                 filename = f"{self.directory}/sample_{self.metadata['frame_count']}.npz"
                 self.save_samples(filename)
                 print(f"Saved {filename}, {self.metadata['frame_count']} frames sampled.")
