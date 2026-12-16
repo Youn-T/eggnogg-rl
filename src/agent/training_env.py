@@ -42,7 +42,7 @@ def normalize_obs(obs: torch.Tensor):
 pydirectinput.PAUSE = 0.001
 pydirectinput.FAILSAFE = True
 
-SINGLE_FRAME_STATE_SIZE = 75
+SINGLE_FRAME_STATE_SIZE = 74
 
 TIMEOUT_DURATION = 20
 
@@ -89,7 +89,7 @@ class EggnoggEnv(gym.Env):
         self.reseting = False
 
     def _read_raw_state(self) -> np.ndarray:
-        return gi.fetch_game_snapshot().to_array()
+        return gi.fetch_game_snapshot().to_array()[1:] # Exclure le timestamp, qui est inutile pour l'entraînement
 
     def _send_action(self, action: np.ndarray) -> None:
         if (self.past_inputs[0] != action[0]):
@@ -166,7 +166,7 @@ class EggnoggEnv(gym.Env):
 
     def _is_round_over(self, state: np.ndarray) -> bool:
 
-        deads = (state[11] < 440, state[1] > 5370)
+        deads = (state[10] < 440, state[0] > 5370)
 
         if (deads[0] or deads[1]):
             print(f"{ 'Left' if deads[0] else 'Right' } is lost, round is over.")
@@ -200,12 +200,27 @@ class EggnoggEnv(gym.Env):
 
         print("new round")
         pydirectinput.press('esc')
+        sleep(0.1)
         pydirectinput.press(KEYS["left_l"])
-        pydirectinput.press(KEYS["attack_l"])
+        sleep(0.1)
+        
+        pydirectinput.press(KEYS["left_l"])
+        sleep(0.1)
+        
+        pydirectinput.press(KEYS["up_l"])
+        sleep(0.1)
+        
         pydirectinput.press(KEYS["jump_l"])
-        pydirectinput.press(KEYS["attack_l"])
-        pydirectinput.press(KEYS["attack_l"])
-        pydirectinput.press(KEYS["attack_l"])
+        sleep(0.1)
+        
+        pydirectinput.press(KEYS["jump_l"])
+        sleep(0.1)
+        
+        pydirectinput.press(KEYS["jump_l"])
+        
+        # pydirectinput.press(KEYS["attack_l"])
+        # pydirectinput.press(KEYS["attack_l"])
+        # pydirectinput.press(KEYS["attack_l"])
 
         self.frame_count = 0
         self.start_time = time.perf_counter()

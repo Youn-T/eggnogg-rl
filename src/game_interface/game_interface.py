@@ -3,6 +3,29 @@
 # Please refer to the doc before starting implementation
 # ===========================================================
 
+"""
+    Snapshot format (75 floats):
+    [0]   : timestamp (float)
+    [1-10]: left player state (PlayerState)
+    [11-20]: right player state (PlayerState)
+    [21-72]: world swords (4 swords * 13 floats each)
+    [73]  : direction (float)
+    [74]  : room (int)
+    
+    PlayerState format (10 floats):
+    [0] : x (float)
+    [1] : y (float)
+    [2] : vx (float)
+    [3] : vy (float)
+    [4] : life (int)
+    [5] : has_sword (bool)
+    [6] : sword_y (float)
+    [7] : attacking (bool)
+    [8] : jumping (bool)
+    [9] : sliding (bool)
+"""
+
+
 from dataclasses import dataclass, fields
 from pymem import Pymem
 import numpy as np

@@ -4,8 +4,8 @@ KEYS={
     "down_l":'s',
     "right_l":'d',
     "left_l":'q',
-    "jump_l":'v',
-    "attack_l":'b',
+    "jump_l":'c',
+    "attack_l":'v',
     
     "up_r":'o',
     "down_r":'l',

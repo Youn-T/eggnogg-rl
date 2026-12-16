@@ -62,7 +62,7 @@ class GameSampler:
         self.target_dt = sample_interval
         
         self.metadata = {
-            "version": "1.3.1",
+            "version": "1.3.2",
             "sample_interval": sample_interval,
             "start_time": time.perf_counter(),
             "session_id": datetime.now().strftime("%Y-%m-%d_%H%M%S"),
@@ -129,6 +129,7 @@ class GameSampler:
             if snapshot[11] < 440 or snapshot[1] > 5370:
                 print("Game over!")
                 self.metadata["game_duration"] = time.perf_counter() - self.metadata["start_time"]
+                self.metadata["winner"] = "right" if snapshot[11] < 440 else "left"
                 filename = f"{self.directory}/sample_{self.metadata['frame_count']}.npz"
                 self.save_samples(filename)
                 print(f"Saved {filename}, {self.metadata['frame_count']} frames sampled.")

@@ -58,6 +58,7 @@ from agent.agent_eggnongg import make_agent, PLAYER_NVEC
 import torch
 import torch.nn.functional as F
 import numpy as np
+from agent.data_loader import data_loader
 
 def normalize_obs(obs: torch.Tensor):
     """Normalise les observations pour l'entraînement."""
@@ -74,7 +75,7 @@ def normalize_obs(obs: torch.Tensor):
 
 @dataclass
 class Args:
-    data: str = "data/samples/2026-12-10_210914/"
+    data: str = "data/samples/"
     out: str = "checkpoints_pretrain/bc_init.pt"
     epochs: int = 40
     batch_size: int = 512
@@ -135,12 +136,22 @@ def main():
     
     
     # d = load_dataset(args.data)
-    d = load_dataset(args.data)
+    d = data_loader(args.data)
     obs = torch.tensor(d["snapshot_buffer"], dtype=torch.float32)
-    print(obs.mean(), obs.std())
-    obs = normalize_obs(obs)    
-    print(obs.mean(), obs.std())
+    # print(obs.mean(), obs.std())
+    # obs = normalize_obs(obs)    
+    # print(obs.mean(), obs.std())
+    vals, idxs = torch.max(obs.abs(), dim=0)
+    # print(obs[:10])
+    print(obs[:,-1].min())
     
+    mask = (obs > 1).any(dim=1)
+    print(obs[mask][:10]) 
+    
+    # print(obs.where(condition=))
+    # print(vals, idxs)
+    # print(obs.shape)
+    # print(obs[idxs[0]])
     act = torch.tensor(d["actions_buffer"][:, 0, :], dtype=torch.long)
     n, obs_dim = obs.shape
     assert act.shape == (n, len(PLAYER_NVEC)), f"actions attendues (N, {len(PLAYER_NVEC)}), reçu {tuple(act.shape)}"
